@@ -85,6 +85,15 @@ public class TestArguments {
     }
 
     /**
+     * Generates combinations of OpenJCEPlus* providers with SunRsaSign and SunJCE providers for interoperability testing.
+     *
+     * @return Stream of Arguments containing (JCEProviders, SunRsaSign, SunJCE) pairs
+     */
+    protected static Stream<Arguments> getOpenJCEPlusWithSunRsaSignAndSunJCEInteropProviders(Set<String> providers) {
+        return getOpenJCEPlusWithTwoInteropProviders(providers, TestProvider.SunRsaSign, TestProvider.SunJCE);
+    }
+
+    /**
      * Generates the two cross-backend provider triples needed to exercise
      * OCK keys through an OpenSSL-backed operation and vice-versa:
      * <ul>
