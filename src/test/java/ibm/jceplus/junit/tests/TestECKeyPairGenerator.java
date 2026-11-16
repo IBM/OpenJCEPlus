@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.math.BigInteger;
 import java.security.InvalidAlgorithmParameterException;
@@ -22,19 +22,35 @@ import java.security.spec.ECParameterSpec;
 import java.security.spec.ECPoint;
 import java.security.spec.EllipticCurve;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import sun.security.util.InternalPrivateKey;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class BaseTestECKeyPairGenerator extends BaseTestJunit5 {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestECKeyPairGenerator extends BaseTest {
+
+    @Parameter(0)
+    TestProvider provider;
 
     KeyPairGenerator kpg = null;
     KeyPairGenerator kpgc = null;
 
     @BeforeEach
     public void setUp() throws Exception {
+        setAndInsertProvider(provider);
         kpg = KeyPairGenerator.getInstance("EC", getProviderName());
         kpgc = KeyPairGenerator.getInstance("EC", getProviderName());
     }
@@ -91,16 +107,16 @@ public class BaseTestECKeyPairGenerator extends BaseTestJunit5 {
         kpg.initialize(keypairSize);
         KeyPair kp = kpg.generateKeyPair();
 
-        assert (kp != null);
+        assertNotNull(kp);
 
-        assert (kp.getPublic() != null);
-        assert (kp.getPrivate() != null);
+        assertNotNull(kp.getPublic());
+        assertNotNull(kp.getPrivate());
 
         ECPublicKey ecpu = (ECPublicKey) kp.getPublic();
         ECPrivateKey ecpr = (ECPrivateKey) kp.getPrivate();
 
-        assert (ecpu.getW() != null);
-        assert (ecpr.getS() != null);
+        assertNotNull(ecpu.getW());
+        assertNotNull(ecpr.getS());
 
         //System.out.println("---- EC keypair for key size " + keypairSize + "  ----");
         //System.out.println("ECPublic (x,y): (" + ecpu.getW().getAffineX() + ", " + ecpu.getW().getAffineY() + ")");
@@ -260,79 +276,79 @@ public class BaseTestECKeyPairGenerator extends BaseTestJunit5 {
     public void testUnsupportedCurveNames() throws Exception {
         try {
             generictestECKeyGenCurve("NIST P-1929");
-            assertTrue(false);
+            fail("Expected InvalidAlgorithmParameterException not thrown for NIST P-1929");
         } catch (InvalidAlgorithmParameterException ex) {
-            assertTrue(true);
+            // expected
         }
         try {
             generictestECKeyGenCurve("prime192-v1");
-            assertTrue(false);
+            fail("Expected InvalidAlgorithmParameterException not thrown for prime192-v1");
         } catch (InvalidAlgorithmParameterException ex) {
             // ex.printStackTrace();
-            assertTrue(true);
+            // expected
         }
 
         boolean isDeveloperModePlatform = BaseUtils.getIsFIPSCertifiedPlatform();
         if (getProviderName().equalsIgnoreCase("OpenJCEPlusFIPS") && isDeveloperModePlatform) {
             try {
                 generictestECKeyGenCurve("secp112r1");
-                assertTrue(false);
+                fail("Expected exception not thrown for secp112r1 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("1.3.132.0.6");
-                assertTrue(false);
+                fail("Expected exception not thrown for 1.3.132.0.6 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("secp112r2");
-                assertTrue(false);
+                fail("Expected exception not thrown for secp112r2 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
             try {
                 generictestECKeyGenCurve("1.3.132.0.7");
-                assertTrue(false);
+                fail("Expected exception not thrown for 1.3.132.0.7 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
             try {
                 generictestECKeyGenCurve("secp128r1");
-                assertTrue(false);
+                fail("Expected exception not thrown for secp128r1 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("1.3.132.0.28");
-                assertTrue(false);
+                fail("Expected exception not thrown for 1.3.132.0.28 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("secp128r2");
-                assertTrue(false);
+                fail("Expected exception not thrown for secp128r2 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("1.3.132.0.29");
-                assertTrue(false);
+                fail("Expected exception not thrown for 1.3.132.0.29 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
             try {
                 generictestECKeyGenCurve("1.3.132.0.29");
-                assertTrue(false);
+                fail("Expected exception not thrown for 1.3.132.0.29 in FIPS mode");
             } catch (InvalidAlgorithmParameterException | ProviderException ex) {
-                assertTrue(true);
+                // expected
             }
 
         }
@@ -345,16 +361,16 @@ public class BaseTestECKeyPairGenerator extends BaseTestJunit5 {
         kpgc.initialize(ecSpec);
         KeyPair kp = kpgc.generateKeyPair();
 
-        assert (kp != null);
+        assertNotNull(kp);
 
-        assert (kp.getPublic() != null);
-        assert (kp.getPrivate() != null);
+        assertNotNull(kp.getPublic());
+        assertNotNull(kp.getPrivate());
 
         ECPublicKey ecpu = (ECPublicKey) kp.getPublic();
         ECPrivateKey ecpr = (ECPrivateKey) kp.getPrivate();
 
-        assert (ecpu.getW() != null);
-        assert (ecpr.getS() != null);
+        assertNotNull(ecpu.getW());
+        assertNotNull(ecpr.getS());
 
         //System.out.println("---- 192 test ----");
         //System.out.println("ECPublic (x,y): (" + ecpu.getW().getAffineX() + ", " + ecpu.getW().getAffineY() + ")");
