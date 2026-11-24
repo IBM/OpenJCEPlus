@@ -6,9 +6,8 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
-import java.io.IOException;
 import java.math.BigInteger;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
@@ -30,14 +29,34 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 import java.util.HexFormat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.MULTITHREAD_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestEdDSASignature extends BaseTestSignature {
+
+    @Parameter(0)
+    TestProvider provider;
 
     static final byte[] origMsg = "this is the original message to be signed".getBytes();
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+    }
 
     @Test
     public void testRunEdDSAKAT() throws Exception {
@@ -334,27 +353,15 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         // verify the signature
         sig.initVerify(kp.getPublic());
         sig.update(testMessage);
-        if (!sig.verify(msgSig)) {
-            //Should not get here.
-            assertTrue(false);
-            return;
-        }
+        assertTrue(sig.verify(msgSig), "Signature verification failed");
 
         // verify again, should return false
-        if (sig.verify(msgSig)) {
-            //Should not get here.
-            assertTrue(false);
-            return;
-        }
+        assertFalse(sig.verify(msgSig), "Signature verified after state was consumed");
 
         // try verifying an incorrect signature
         testMessage[0] ^= (byte) 0x01;
         sig.update(testMessage);
-        if (sig.verify(msgSig)) {
-            //Should not get here.
-            assertTrue(false);
-            return;
-        }
+        assertFalse(sig.verify(msgSig), "Signature verified with wrong message");
 
         KeyFactory kf = KeyFactory.getInstance(name, getProviderName());
         // Test with X509 and PKCS8 key specs
@@ -369,11 +376,7 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         msgSig = sig.sign();
         sig.initVerify(pubKey);
         sig.update(testMessage);
-        if (!sig.verify(msgSig)) {
-            //Should not get here.
-            assertTrue(false);
-            return;
-        }
+        assertTrue(sig.verify(msgSig), "Signature verification failed after key re-encoding");
 
         // test with EdEC key specs
         EdECPublicKeySpec edPublic = kf.getKeySpec(kp.getPublic(), EdECPublicKeySpec.class);
@@ -410,30 +413,23 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
             } else if (param instanceof String) {
                 kpg.initialize(new NamedParameterSpec((String) param));
             }
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected an exception when initializing with wrong-curve parameter");
         } catch (InvalidParameterException ex) {
             if (param instanceof String) {
-                //Should not get here.
-                assertTrue(false);
-                return;
+                fail("Expected InvalidAlgorithmParameterException for String param, got InvalidParameterException");
             }
-            // expected
+            // expected for Integer param
 
         } catch (InvalidAlgorithmParameterException ex) {
             if (param instanceof Integer) {
-                //Should not get here.
-                assertTrue(false);
-                return;
+                fail("Expected InvalidParameterException for Integer param, got InvalidAlgorithmParameterException");
             }
-            // expected
+            // expected for String param
         }
 
         // the rest of the test uses the parameter as an algorithm name to
         // produce keys
         if (param instanceof Integer) {
-            assertTrue(true);
             return;
         }
 
@@ -445,34 +441,26 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         KeyFactory kf = KeyFactory.getInstance(name, getProviderName());
         try {
             kf.getKeySpec(otherKp.getPublic(), EdECPublicKeySpec.class);
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeySpecException for wrong-curve public key spec");
         } catch (InvalidKeySpecException ex) {
             // expected
         }
         try {
             kf.getKeySpec(otherKp.getPrivate(), EdECPrivateKeySpec.class);
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeySpecException for wrong-curve private key spec");
         } catch (InvalidKeySpecException ex) {
             // expected
         }
 
         try {
             kf.translateKey(otherKp.getPublic());
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeyException for wrong-curve public key translation");
         } catch (InvalidKeyException ex) {
             // expected
         }
         try {
             kf.translateKey(otherKp.getPrivate());
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeyException for wrong-curve private key translation");
         } catch (InvalidKeyException ex) {
             // expected
         }
@@ -482,9 +470,7 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
                 EdECPublicKeySpec.class);
         try {
             kf.generatePublic(otherPubSpec);
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeySpecException for wrong-curve public key generation");
         } catch (InvalidKeySpecException ex) {
             // expected
         }
@@ -492,9 +478,7 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
                 EdECPrivateKeySpec.class);
         try {
             kf.generatePrivate(otherPriSpec);
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeySpecException for wrong-curve private key generation");
         } catch (InvalidKeySpecException ex) {
             // expected
         }
@@ -503,22 +487,17 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         Signature sig = Signature.getInstance(name, getProviderName());
         try {
             sig.initSign(otherKp.getPrivate());
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeyException for wrong-curve signing key");
         } catch (InvalidKeyException ex) {
             // expected
         }
 
         try {
             sig.initVerify(otherKp.getPublic());
-            //Should not get here.
-            assertTrue(false);
-            return;
+            fail("Expected InvalidKeyException for wrong-curve verification key");
         } catch (InvalidKeyException ex) {
             // expected
         }
-        assertTrue(true);
     }
 
     @Test
@@ -558,7 +537,7 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         assertTrue(verifying.verify(signedBytes), "Signature verification failed");
     }
 
-    private void reverseByteArray(byte[] arr) throws IOException {
+    private void reverseByteArray(byte[] arr) {
         for (int i = 0; i < arr.length / 2; i++) {
             byte temp = arr[i];
             arr[i] = arr[arr.length - 1 - i];
@@ -566,7 +545,7 @@ public class BaseTestEdDSASignature extends BaseTestJunit5Signature {
         }
     }
 
-    private EdECPoint byteArrayToEdPoint(byte[] arr) throws IOException {
+    private EdECPoint byteArrayToEdPoint(byte[] arr) {
         byte msb = arr[arr.length - 1];
         boolean xOdd = (msb & 0x80) != 0;
         arr[arr.length - 1] &= (byte) 0x7F;
