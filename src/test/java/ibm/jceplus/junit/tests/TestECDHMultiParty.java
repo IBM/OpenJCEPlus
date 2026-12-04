@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
@@ -17,14 +17,32 @@ import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.ECGenParameterSpec;
-import java.util.Arrays;
 import javax.crypto.KeyAgreement;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class BaseTestECDHMultiParty extends BaseTestJunit5 {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestECDHMultiParty extends BaseTest {
 
-    static final byte[] origMsg = "this is the original message to be signed".getBytes();
+    @Parameter(0)
+    TestProvider provider;
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+    }
 
     /**
      * Basic ECDH example
@@ -40,9 +58,9 @@ public class BaseTestECDHMultiParty extends BaseTestJunit5 {
 
         try {
             compute_ecdh_multiparty_oneprovider(curveName, ecgn, getProviderName());
+            fail("Expected IllegalStateException for multi-party ECDH");
         } catch (IllegalStateException e) {
-            //System.out.println(e.getMessage());
-            assertTrue(true);
+            assertEquals("ECDH can only be between two parties.", e.getMessage());
         }
     }
 
@@ -141,9 +159,8 @@ public class BaseTestECDHMultiParty extends BaseTestJunit5 {
         //System.out.println(methodName + " sharedSecretB = " + BaseUtils.bytesToHex(sharedSecretB));
         //System.out.println(methodName + " sharedSecretC = " + BaseUtils.bytesToHex(sharedSecretC));
 
-        assertTrue(Arrays.equals(sharedSecretA, sharedSecretB));
-        assertTrue(Arrays.equals(sharedSecretA, sharedSecretC));
-        assertTrue(Arrays.equals(sharedSecretB, sharedSecretC));
+        assertArrayEquals(sharedSecretA, sharedSecretB, "Shared secrets don't match");
+        assertArrayEquals(sharedSecretA, sharedSecretC, "Shared secrets don't match");
 
     }
 }
