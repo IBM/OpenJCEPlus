@@ -18,10 +18,12 @@ OBJS= \
 	Digest.obj \
 	KEM.obj \
 	MLKey.obj \
+	Poly1305Cipher.obj \
 	Random.obj \
 	SharedJNIUtils.obj \
 	SignaturePQC.obj \
 	StaticStub.obj \
+	SymmetricCipher.obj \
 	Utils.obj
 
 TARGET = libopenjceplus_64.dll

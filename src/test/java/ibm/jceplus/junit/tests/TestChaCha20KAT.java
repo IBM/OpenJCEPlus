@@ -28,7 +28,8 @@ import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_OPENSSL_NAME)
+@Tag(Tags.OPENJCEPLUS_OCK_NAME)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ParameterizedClass
 @MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
@@ -600,15 +601,17 @@ public class TestChaCha20KAT extends BaseTest {
         System.out.println(
                 "*************************************************************************************************************");
         byte[] out = new byte[mambo.getOutputSize(testData.input.length)];
-        testData.input[testData.input.length - 1]++;
+        // Corrupt a copy: testData is shared across parameterized runs.
+        byte[] badInput = testData.input.clone();
+        badInput[badInput.length - 1]++;
         System.out.println("Output size returned from cipher for input length: "
-                + testData.input.length + " = " + out.length);
+                + badInput.length + " = " + out.length);
         int outOff = 0;
         try {
             System.out.println("testData.aad:\n" + dumpHexBytes(testData.aad, 16, "\n", " "));
 
             mambo.updateAAD(testData.aad);
-            outOff += mambo.update(testData.input, 0, testData.input.length, out, outOff);
+            outOff += mambo.update(badInput, 0, badInput.length, out, outOff);
             outOff += mambo.doFinal(out, outOff);
             System.out.println(
                     "FAIL did not receive expected AEADBadTagException decrypting data with bad tag");
