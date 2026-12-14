@@ -60,16 +60,27 @@ def cloneOpenJCEPlus(software) {
         gitPrefix = "git@"
         gitSeparator = ":"
     }
+
+    // Note that z/OS will need to use the SSH URL for cloning. e.g. git@github.com:IBM/OpenJCEPlus.git
+    def cloneBranch = OPENJCEPLUS_BRANCH
+    def cloneRepo = OPENJCEPLUS_REPO
+    if ((OPENJCEPLUS_REPO == "") && (OPENJCEPLUS_BRANCH == "")) {
+        echo "Clone using default branch and repository."
+        cloneBranch = GIT_BRANCH_NAME
+        cloneRepo = "${gitPrefix}github.com${gitSeparator}${GIT_REPO_NAME}/OpenJCEPlus.git"
+    } else {
+        echo "Clone using ${OPENJCEPLUS_BRANCH} from ${OPENJCEPLUS_REPO}"
+    }
+
     dir("openjceplus/OpenJCEPlus") {
-        // Note that z/OS will need to use the SSH URL for cloning. e.g. git@github.com:IBM/OpenJCEPlus.git
-        if ((OPENJCEPLUS_REPO == "") && (OPENJCEPLUS_BRANCH == "")) {
-            echo "Clone using default branch and repository."
-            deleteDir()
-            sh "git clone -b ${GIT_BRANCH_NAME} ${gitPrefix}github.com${gitSeparator}${GIT_REPO_NAME}/OpenJCEPlus.git ."
+        deleteDir()
+        if (cloneRepo.contains("github.ibm.com")) {
+            // GitHub Enterprise repos require credentials.
+            sshagent(credentials: ['ghe-app-hyc']) {
+                sh "git clone -b ${cloneBranch} ${cloneRepo} ."
+            }
         } else {
-            echo "Clone using ${OPENJCEPLUS_BRANCH} from ${OPENJCEPLUS_REPO}"
-            deleteDir()
-            sh "git clone -b ${OPENJCEPLUS_BRANCH} ${OPENJCEPLUS_REPO} ."
+            sh "git clone -b ${cloneBranch} ${cloneRepo} ."
         }
     }
 }
