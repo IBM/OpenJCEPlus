@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -19,16 +19,39 @@ import java.security.Signature;
 import java.security.spec.EncodedKeySpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-public class BaseTestECDSASignatureInterop extends BaseTestSignatureInterop {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getOpenJCEPlusWithSunECInteropProvider")
+public class TestECDSASignatureInteropSunEC extends BaseTestSignatureInterop {
+
+    @Parameter(0)
+    TestProvider provider;
+
+    @Parameter(1)
+    TestProvider interopProvider;
 
     static final byte[] origMsg = "this is the original message to be signed".getBytes();
 
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+        setAndInsertInteropProvider(interopProvider);
+    }
+
     @Disabled("Curve secp192r1 removed via https://bugs.openjdk.org/browse/JDK-8251547 in JDK16")
-    public void ignore_testSHA1withDSA_192() throws Exception {
+    public void ignore_testSHA1withECDSA_192() throws Exception {
         if (getProviderName().equals("OpenJCEPlusFIPS")) {
             //FIPS does not support SHA-1 or P-192. So skip test
             return;
@@ -39,7 +62,7 @@ public class BaseTestECDSASignatureInterop extends BaseTestSignatureInterop {
 
 
     @Disabled("Curve secp224r1 removed via https://bugs.openjdk.org/browse/JDK-8251547 in JDK16")
-    public void ignore_testSHA1withDSA_224() throws Exception {
+    public void ignore_testSHA1withECDSA_224() throws Exception {
         if (getProviderName().equals("OpenJCEPlusFIPS")) {
             //FIPS does not support SHA-1. So skip test
             return;
@@ -49,7 +72,7 @@ public class BaseTestECDSASignatureInterop extends BaseTestSignatureInterop {
     }
 
     @Test
-    public void testSHA1withDSA_256() throws Exception {
+    public void testSHA1withECDSA_256() throws Exception {
         if (getProviderName().equals("OpenJCEPlusFIPS")) {
             //FIPS does not support SHA-1. So skip test
             return;
@@ -271,16 +294,10 @@ public class BaseTestECDSASignatureInterop extends BaseTestSignatureInterop {
         Signature verifier = Signature.getInstance(sigAlg, providerName);
         verifier.initVerify(kp.getPublic());
         verifier.update("whatever".getBytes(StandardCharsets.UTF_8));
-        boolean result;
         try {
-            result = verifier.verify(fakesig);
-            if (result) {
-                assertTrue(false);
-            } else {
-                assertTrue(true);
-            }
+            assertFalse(verifier.verify(fakesig), "Invalid signature verified successfully");
         } catch (Exception e) {
-            return;
+            // Provider rejected the malformed signature with an exception
         }
     }
 

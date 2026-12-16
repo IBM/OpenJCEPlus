@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.math.BigInteger;
 import java.security.KeyFactory;
@@ -25,15 +25,35 @@ import java.security.spec.EncodedKeySpec;
 import java.security.spec.KeySpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
-import java.util.Arrays;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import sun.security.util.InternalPrivateKey;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class BaseTestECKeyImportInterop extends BaseTestJunit5Interop {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getOpenJCEPlusWithSunECInteropProvider")
+public class TestECKeyImportInteropSunEC extends BaseTestInterop {
 
-    static final byte[] origMsg = "this is the original message to be signed".getBytes();
+    @Parameter(0)
+    TestProvider provider;
+
+    @Parameter(1)
+    TestProvider interopProvider;
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+        setAndInsertInteropProvider(interopProvider);
+    }
 
     @Test
     public void testCreateKeyPairECGenParamImportCalculatePublic() throws Exception {
@@ -79,7 +99,7 @@ public class BaseTestECKeyImportInterop extends BaseTestJunit5Interop {
         doCreateKeyPairECGenParamImport(getInteropProviderName(), getProviderName());
     }
 
-    public void doCreateKeyPairECGenParamImport(String generateProviderName,
+    private void doCreateKeyPairECGenParamImport(String generateProviderName,
             String importProviderName) throws Exception {
 
         //final String methodName = "doCreateKeyPairECGenParamImport";
@@ -112,8 +132,8 @@ public class BaseTestECKeyImportInterop extends BaseTestJunit5Interop {
         PublicKey publicKey2 = keyFactory.generatePublic(publicKeySpec);
 
         // The original and new keys are the same
-        assertTrue(Arrays.equals(publicKey2.getEncoded(), pubKeyBytes));
-        assertTrue(Arrays.equals(privateKey2.getEncoded(), privKeyBytes));
+        assertArrayEquals(pubKeyBytes, publicKey2.getEncoded(), "Public key encoding mismatch after cross-provider import");
+        assertArrayEquals(privKeyBytes, privateKey2.getEncoded(), "Private key encoding mismatch after cross-provider import");
     }
 
     @Test
@@ -173,7 +193,7 @@ public class BaseTestECKeyImportInterop extends BaseTestJunit5Interop {
         doCreateKeyPairECParamCustomCurveImport(getInteropProviderName(), getProviderName());
     }
 
-    public void doCreateKeyPairECParamCustomCurveImport(String createProviderName,
+    private void doCreateKeyPairECParamCustomCurveImport(String createProviderName,
             String importProviderName) throws Exception {
 
         //final String methodName = "doCreateKeyPairECParamImport";
@@ -227,7 +247,7 @@ public class BaseTestECKeyImportInterop extends BaseTestJunit5Interop {
         byte[] publicKey2Bytes = publicKey2.getEncoded();
         byte[] privateKey2Bytes = privateKey2.getEncoded();
 
-        assertTrue(Arrays.equals(publicKey2Bytes, publicKeyBytes));
-        assertTrue(Arrays.equals(privateKey2Bytes, privKeyBytes));
+        assertArrayEquals(publicKeyBytes, publicKey2Bytes, "Public key encoding mismatch after cross-provider custom-curve import");
+        assertArrayEquals(privKeyBytes, privateKey2Bytes, "Private key encoding mismatch after cross-provider custom-curve import");
     }
 }

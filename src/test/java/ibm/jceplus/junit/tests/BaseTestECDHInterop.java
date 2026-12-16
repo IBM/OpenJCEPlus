@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.math.BigInteger;
 import java.security.AlgorithmParameters;
@@ -27,17 +27,14 @@ import java.security.spec.ECParameterSpec;
 import java.security.spec.ECPoint;
 import java.security.spec.EllipticCurve;
 import java.security.spec.X509EncodedKeySpec;
-import java.util.Arrays;
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
-public class BaseTestECDHInterop extends BaseTestJunit5Interop {
-
-    static final byte[] origMsg = "this is the original message to be signed".getBytes();
+public abstract class BaseTestECDHInterop extends BaseTestInterop {
 
     /**
      * Basic ECDH example
@@ -229,6 +226,7 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
             keyAgreeA.doPhase(keyPairB.getPublic(), true);
         } catch (InvalidKeyException e) {
             e.printStackTrace();
+            throw e;
         } catch (IllegalStateException e) {
             e.printStackTrace();
             throw e;
@@ -249,7 +247,7 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
         //        System.out.println(methodName + " sharedSecretA = " + BaseUtils.bytesToHex(sharedSecretA));
         //        System.out.println(methodName + " sharedSecretB = " + BaseUtils.bytesToHex(sharedSecretB));
 
-        assertTrue(Arrays.equals(sharedSecretA, sharedSecretB));
+        assertArrayEquals(sharedSecretA, sharedSecretB, "Shared secrets do not match");
 
     }
 
@@ -331,36 +329,11 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
          * At this stage, both A and B have completed the DH key agreement protocol.
          * Both generate the (same) shared secret.
          */
-        byte[] aSharedSecret = null;
-        byte[] bSharedSecret = null;
-
-        try {
-            aSharedSecret = aKeyAgree.generateSecret();
-            int aLen = aSharedSecret.length;
-            bSharedSecret = new byte[aLen];
-
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
-        } // provide output buffer of required size
+        byte[] aSharedSecret = aKeyAgree.generateSecret();
+        byte[] bSharedSecret = new byte[aSharedSecret.length];
         bKeyAgree.generateSecret(bSharedSecret, 0);
 
-        if (!java.util.Arrays.equals(aSharedSecret, bSharedSecret)) {
-            System.out.println("A secret: " + BaseUtils.bytesToHex(aSharedSecret));
-            System.out.println("B secret: " + BaseUtils.bytesToHex(bSharedSecret));
-
-            System.out.println(
-                    "KeyPairA.privKey=" + BaseUtils.bytesToHex(aKpair.getPrivate().getEncoded()));
-            System.out.println(
-                    "KeyPairA.publicKey=" + BaseUtils.bytesToHex(aKpair.getPublic().getEncoded()));
-
-            System.out.println(
-                    "KeyPairB.privKey=" + BaseUtils.bytesToHex(bKpair.getPrivate().getEncoded()));
-            System.out.println(
-                    "KeyPairB.publicKey=" + BaseUtils.bytesToHex(bKpair.getPublic().getEncoded()));
-
-            throw new Exception("Shared secrets differ");
-        }
-        System.out.println("Shared secrets are the same");
+        assertArrayEquals(aSharedSecret, bSharedSecret, "Shared secrets do not match");
 
         /*
          * Now let's create a SecretKey object using the shared secret and use it for
@@ -410,9 +383,7 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
         Cipher aCipher = Cipher.getInstance("AES/CBC/PKCS5Padding", providerNameX);
         aCipher.init(Cipher.DECRYPT_MODE, aAesKey, aesParams);
         byte[] recovered = aCipher.doFinal(ciphertext);
-        if (!java.util.Arrays.equals(cleartext, recovered))
-            throw new Exception("AES in CBC mode recovered text is " + "different from cleartext");
-        System.out.println("AES in CBC mode recovered text is " + "same as cleartext");
+        assertArrayEquals(cleartext, recovered, "AES in CBC mode recovered text differs from cleartext");
     }
 
 
@@ -489,6 +460,7 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
             keyAgreeA.doPhase(keyPairB.getPublic(), true);
         } catch (InvalidKeyException e) {
             e.printStackTrace();
+            throw e;
         } catch (IllegalStateException e) {
             e.printStackTrace();
             throw e;
@@ -509,7 +481,7 @@ public class BaseTestECDHInterop extends BaseTestJunit5Interop {
         //        System.out.println(methodName + " sharedSecretA = " + BaseUtils.bytesToHex(sharedSecretA));
         //        System.out.println(methodName + " sharedSecretB = " + BaseUtils.bytesToHex(sharedSecretB));
 
-        assertTrue(Arrays.equals(sharedSecretA, sharedSecretB));
+        assertArrayEquals(sharedSecretA, sharedSecretB, "Shared secrets do not match");
 
     }
 }
