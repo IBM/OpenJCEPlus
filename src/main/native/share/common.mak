@@ -22,7 +22,7 @@ else ifeq (${PLATFORM},ppc-aix64)
   PLAT=ap
   CC=ibm-clang_r
   CFLAGS+= -DAIX -m64
-  LDFLAGS+= -m64 -brtl -blibpath:/usr/lib:lib -brwexec_must -bnoexpall \
+  LDFLAGS+= -m64 -brtl -blibpath:/usr/lib:/lib -brwexec_must -bnoexpall \
   			-bernotok -bdatapsize:64k -btextpsize:64k -bstackpsize:64k
   OSINCLUDEDIR=aix
 else ifeq (${PLATFORM},ppcle-linux64)
