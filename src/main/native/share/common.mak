@@ -23,7 +23,7 @@ else ifeq (${PLATFORM},ppc-aix64)
   CC=xlclang
   CFLAGS+= -DAIX -m64
   # -blibpath:/usr/lib:lib is needed to not include build dependencies
-  LDFLAGS+= -brtl -m64 -blibpath:/usr/lib:lib
+  LDFLAGS+= -brtl -m64 -blibpath:/usr/lib:/lib
   OSINCLUDEDIR=aix
 else ifeq (${PLATFORM},ppcle-linux64)
   PLAT=xl
