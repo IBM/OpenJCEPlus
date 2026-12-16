@@ -28,10 +28,12 @@ OBJS = \
 	${HOSTOUT}/Digest.o \
 	${HOSTOUT}/KEM.o \
 	${HOSTOUT}/MLKey.o \
+	${HOSTOUT}/Poly1305Cipher.o \
 	${HOSTOUT}/Random.o \
 	${HOSTOUT}/SharedJNIUtils.o \
 	${HOSTOUT}/SignaturePQC.o \
 	${HOSTOUT}/StaticStub.o \
+	${HOSTOUT}/SymmetricCipher.o \
 	${HOSTOUT}/Utils.o
 
 TARGET = ${HOSTOUT}/libopenjceplus.dylib
