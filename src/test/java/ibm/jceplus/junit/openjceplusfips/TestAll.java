@@ -41,8 +41,6 @@ import org.junit.platform.suite.api.Suite;
     TestInvalidArrayIndex.class,
     TestKeyEncodings.class,
     TestKeySerialization.class,
-    TestPBKDF2.class,
-    TestPBKDF2Interop.class,
     TestPublicMethodsToMakeNonPublic.class,
     TestResetByteBuffer.class,
     TestRSACipherInterop.class,

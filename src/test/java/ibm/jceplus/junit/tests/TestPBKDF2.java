@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
@@ -15,9 +15,15 @@ import java.util.List;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -25,13 +31,28 @@ import static org.junit.jupiter.api.Assertions.fail;
  * Tests associated with PBKDF2 algorithms.
  *
  */
-public class BaseTestPBKDF2 extends BaseTestJunit5Interop {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@Tag(Tags.MULTITHREAD_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestPBKDF2 extends BaseTest {
+
+    @Parameter(0)
+    TestProvider provider;
+
     List<String> allowableFIPSAlgorithms = new ArrayList<String>() {{
             add("PBKDF2WithHmacSHA224");
             add("PBKDF2WithHmacSHA256");
             add("PBKDF2WithHmacSHA384");
             add("PBKDF2WithHmacSHA512");
         }};
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+    }
 
     /**
     * Official test vector from RFC 7914.
@@ -58,11 +79,14 @@ public class BaseTestPBKDF2 extends BaseTestJunit5Interop {
     * a1 d4 25 a1 22 58 33 54 9a db 84 1b 51 c9 b3 17
     * 6a 27 2b de bb a1 d0 78 47 8f 62 b3 97 f3 3c 8d
     *
-    * @param algorithm
     * @throws Exception
     */
     @Test
     public void testPBKDF2KAT() throws Exception {
+        // The KAT published salt value is not acceptable for FIPS, skip for FIPS provider.
+        if (getProviderName().equalsIgnoreCase("OpenJCEPlusFIPS")) {
+            return;
+        }
 
         SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256",
                         this.getProviderName());
