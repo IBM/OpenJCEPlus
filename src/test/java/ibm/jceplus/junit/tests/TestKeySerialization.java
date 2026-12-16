@@ -6,7 +6,7 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -26,20 +26,39 @@ import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.ChaCha20ParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
-public class BaseTestKeySerialization extends BaseTestJunit5Signature {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestKeySerialization extends BaseTestSignature {
 
     static final byte[] origMsg = "this is the original message to be signed".getBytes();
     static final byte[] plainText = "123456781234567812345678123456781234567812345678123456781234567".getBytes();
 
+    @Parameter(0)
+    TestProvider provider;
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+    }
+
     @ParameterizedTest
     @CsvSource({"RSA, SHA256withRSA", "EC, SHA256withECDSA"})
-    public void SerializationKeyPairTest (String algorithm, String sigAlg) throws Exception {
+    public void SerializationKeyPairTest(String algorithm, String sigAlg) throws Exception {
         KeyPairGenerator kpg = null;
 
         kpg = KeyPairGenerator.getInstance(algorithm, getProviderName());
@@ -84,7 +103,7 @@ public class BaseTestKeySerialization extends BaseTestJunit5Signature {
         "AES, 256, AES/GCM/NoPadding",
         "DESede, 168, DESede/CBC/PKCS5Padding",
         "ChaCha20, 256, ChaCha20/None/NoPadding"})
-    public void SerializationSecretKeyTest (String algorithm, int size, String cipherName) throws Exception {
+    public void SerializationSecretKeyTest(String algorithm, int size, String cipherName) throws Exception {
         KeyGenerator keyGen = null;
         SecretKey key = null;
         Cipher cp = null;
@@ -132,7 +151,7 @@ public class BaseTestKeySerialization extends BaseTestJunit5Signature {
         "PBEWithHmacSHA256AndAES_128", "PBEWithHmacSHA256AndAES_256", "PBEWithHmacSHA384AndAES_128", "PBEWithHmacSHA384AndAES_256",
         "PBEWithHmacSHA512AndAES_128", "PBEWithHmacSHA512AndAES_256", "PBEWithHmacSHA512/224AndAES_128", "PBEWithHmacSHA512/224AndAES_256",
         "PBEWithHmacSHA512/256AndAES_128", "PBEWithHmacSHA512/256AndAES_256"})
-    public void SerializationPBKDF2tKeyTest (String algorithm) throws Exception {
+    public void SerializationPBKDF2tKeyTest(String algorithm) throws Exception {
         if (algorithm.startsWith("PBE") && this.getProviderName().equalsIgnoreCase("OpenJCEPlusFIPS"))
             return;
 
@@ -155,7 +174,7 @@ public class BaseTestKeySerialization extends BaseTestJunit5Signature {
 
     @ParameterizedTest
     @CsvSource({"ML_KEM_768"})
-    public void SerializationTest (String algorithm) throws Exception {
+    public void SerializationTest(String algorithm) throws Exception {
         KeyPairGenerator kpg = null;
 
         //PQC ALgs not support by FIPS provider currently.
