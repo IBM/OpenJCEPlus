@@ -8,24 +8,21 @@
 
 package ibm.jceplus.junit.tests;
 
-import java.util.Arrays;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.Parameter;
 import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag(Tags.OPENJCEPLUS_NAME)
 @Tag(Tags.MULTITHREAD_NAME)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ParameterizedClass
 @MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
-public class TestHmacMD5 extends BaseTest {
+public class TestHmacMD5 extends BaseTestHmac {
 
     @Parameter(0)
     TestProvider provider;
@@ -176,95 +173,34 @@ public class TestHmacMD5 extends BaseTest {
     @BeforeEach
     public void setUp() throws Exception {
         setAndInsertProvider(provider);
+        setAlgorithm("HmacMD5");
     }
 
-    @Test
-    public void testHmacMD5_key1() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_1, "HmacMD5");
-        mac.init(key);
-        mac.update(data_1);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_1), "Mac digest did not equal expected");
-
+    @Override
+    protected int expectedMacLength() {
+        return 16;
     }
 
-    @Test
-    public void testHmacMD5_key2() throws Exception {
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_2, "HmacMD5");
-        mac.init(key);
-        mac.update(data_2);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_2), "Mac digest did not equal expected");
-
+    @Override
+    protected Stream<Arguments> testVectors() {
+        return Stream.of(
+                Arguments.of("testHmacMD5_key1", key_1, data_1, digest_1, -1),
+                Arguments.of("testHmacMD5_key2", key_2, data_2, digest_2, -1),
+                Arguments.of("testHmacMD5_key3", key_3, data_3, digest_3, -1),
+                Arguments.of("testHmacMD5_key4", key_4, data_4, digest_4, -1),
+                Arguments.of("testHmacMD5_key5", key_5, data_5, digest_5, -1),
+                Arguments.of("testHmacMD5_key6", key_6, data_6, digest_6, -1),
+                Arguments.of("testHmacMD5_key7", key_7, data_7, digest_7, -1)
+        );
     }
 
-    @Test
-    public void testHmacMD5_key3() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_3, "HmacMD5");
-        mac.init(key);
-        mac.update(data_3);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_3), "Mac digest did not equal expected");
-
+    @Override
+    protected Arguments reuseVector() {
+        return Arguments.of("test_reuse", key_4, data_4, digest_4);
     }
 
-    @Test
-    public void testHmacMD5_key4() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_4, "HmacMD5");
-        mac.init(key);
-        mac.update(data_4);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_4), "Mac digest did not equal expected");
-
-    }
-
-    @Test
-    public void testHmacMD5_key5() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_5, "HmacMD5");
-        mac.init(key);
-        mac.update(data_5);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_5), "Mac digest did not equal expected");
-
-    }
-
-    @Test
-    public void testHmacMD5_key6() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_6, "HmacMD5");
-        mac.init(key);
-        mac.update(data_6);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_6), "Mac digest did not equal expected");
-
-    }
-
-    @Test
-    public void testHmacMD5_key7() throws Exception {
-
-        Mac mac = Mac.getInstance("HmacMD5", getProviderName());
-        SecretKeySpec key = new SecretKeySpec(key_7, "HmacMD5");
-        mac.init(key);
-        mac.update(data_7);
-        byte[] digest = mac.doFinal();
-
-        assertTrue(Arrays.equals(digest, digest_7), "Mac digest did not equal expected");
-
+    @Override
+    protected Arguments resetVector() {
+        return Arguments.of("test_reset", key_4, data_4, digest_4);
     }
 }
