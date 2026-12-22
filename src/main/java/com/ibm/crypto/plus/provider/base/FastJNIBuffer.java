@@ -50,4 +50,20 @@ class FastJNIBuffer {
             byteBuffer.get(index, dst, offset, length);
         }
     }
+
+    public void clear(int index, int length) {
+        clearAction(index, length).run();
+    }
+
+    public Runnable clearAction(int index, int length) {
+        if (index < 0 || length < 0 || length > capacity - index) {
+            throw new RuntimeException("Native array index out of bound.");
+        }
+        final ByteBuffer buffer = this.byteBuffer;
+        return () -> {
+            if (length > 0) {
+                buffer.put(index, new byte[length], 0, length);
+            }
+        };
+    }
 }

@@ -9,6 +9,7 @@
 package com.ibm.crypto.plus.provider.base;
 
 import com.ibm.crypto.plus.provider.OpenJCEPlusProvider;
+import com.ibm.crypto.plus.provider.PrimitiveWrapper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.StringReader;
@@ -31,16 +32,13 @@ public final class SymmetricCipher {
     private int keyLength = 0;
     private int ivLength = 0;
     private boolean needsReinit = false;
-    private byte[] reinitKey = null;
-    private byte[] reinitIV = null;
-    private byte[] reinitIVAndKey = null;
+    private final PrimitiveWrapper.ByteArray reinitKey = new PrimitiveWrapper.ByteArray(null);
+    private final PrimitiveWrapper.ByteArray reinitIV = new PrimitiveWrapper.ByteArray(null);
+    private final PrimitiveWrapper.ByteArray reinitIVAndKey = new PrimitiveWrapper.ByteArray(null);
     // CBC Upgrade variables
     private int mode; // Mode used by z_kmc
-    private FastJNIBuffer parameters; // Fast way to pass all parameters in z_kmc call
-    private static final int PARAM_CAP = 1024 * 6; // Capacity of the FastJNIBUffer
-    private long inputPointer; // Pointer to memory that has the input to be encrypted by z_kmc
-    private long outputPointer; // Pointer to memory that has the output to the encrypted text by z_kmc
-    private long outputOffset; // Offset, in the buffer, to where the output is stored, used to retrieve output after z_kmc call
+    private static final int PARAM_CAP = 128; // Capacity of the FastJNIBUffer
+    private static final int PARAM_TAIL_MAX = 16 + 32; // Max IV + AES key bytes at the buffer end
     private long paramPointer; // Pointer to memory that has the parameters/state keeping used by z_kmc
     private static long hardwareFunctionPtr = 0;
     private final boolean use_z_fast_command;
@@ -150,7 +148,8 @@ public final class SymmetricCipher {
             }
         }
 
-        use_z_fast_command = "AES".equals(cipherName.substring(0, 3))
+        use_z_fast_command = cipherName != null && cipherName.length() >= 3
+                && "AES".equals(cipherName.substring(0, 3))
                 && "CBC".equals(cipherName.substring(cipherName.length() - 3)) && isHardwareSupport;
 
         this.padding = padding;
@@ -160,7 +159,8 @@ public final class SymmetricCipher {
             this.ockCipherId = 0L;
         }
 
-        this.provider.registerCleanable(this, cleanOCKResources(use_z_fast_command, ockCipherId, reinitKey, this.nativeInterface));
+        this.provider.registerCleanable(this, cleanOCKResources(use_z_fast_command, ockCipherId,
+                reinitKey, reinitIV, reinitIVAndKey, this.nativeInterface));
     }
 
     public synchronized void initCipherEncrypt(byte[] key, byte[] iv) throws NativeException {
@@ -172,6 +172,7 @@ public final class SymmetricCipher {
     }
 
     private void initCipher(boolean isEncrypt, byte[] key, byte[] iv) throws NativeException {
+        this.isInitialized = false;
         if ((key == null) || (key.length == 0)) {
             throw new IllegalArgumentException("key is null/empty");
         }
@@ -188,40 +189,61 @@ public final class SymmetricCipher {
             }
             this.nativeInterface.CIPHER_init(ockCipherId, isEncrypt ? 1 : 0,
                     padding.getId(), key, iv);
+        } else {
+            if ((iv == null) || (iv.length != 16)) {
+                throw new IllegalArgumentException("IV is the wrong size");
+            }
+            if ((key.length != 16) && (key.length != 24) && (key.length != 32)) {
+                throw new IllegalArgumentException("key is the wrong size");
+            }
+            if (parametersBuffer == null) {
+                FastJNIBuffer buffer = FastJNIBuffer.create(PARAM_CAP);
+                if (buffer.pointer() == 0L) {
+                    throw new NativeException("Failed to allocate native parameter buffer");
+                }
+                this.provider.registerCleanable(buffer,
+                        buffer.clearAction(PARAM_CAP - PARAM_TAIL_MAX, PARAM_TAIL_MAX));
+                parametersBuffer = buffer;
+            }
         }
 
         this.encrypting = isEncrypt ? true : false;
         this.bufferedCount = 0;
         this.needsReinit = false;
-        if (key != reinitKey) {
-            if (reinitKey != null) {
-                Arrays.fill(reinitKey, (byte) 0x00);
+        if (key != reinitKey.getValue()) {
+            if (reinitKey.getValue() != null) {
+                Arrays.fill(reinitKey.getValue(), (byte) 0x00);
             }
-            this.reinitKey = key.clone();
+            reinitKey.setValue(key.clone());
         }
-        if (iv != reinitIV) {
-            this.reinitIV = (iv == null) ? null : iv.clone();
+        if (iv != reinitIV.getValue()) {
+            if (reinitIV.getValue() != null) {
+                Arrays.fill(reinitIV.getValue(), (byte) 0x00);
+            }
+            reinitIV.setValue((iv == null) ? null : iv.clone());
         }
-        this.isInitialized = true;
 
         // Create cached version
-        if (reinitIV != null && reinitKey != null) {
-            reinitIVAndKey = new byte[reinitIV.length + reinitKey.length];
-            System.arraycopy(reinitIV, 0, reinitIVAndKey, 0, reinitIV.length);
-            System.arraycopy(reinitKey, 0, reinitIVAndKey, reinitIV.length, reinitKey.length);
+        if (reinitIVAndKey.getValue() != null) {
+            Arrays.fill(reinitIVAndKey.getValue(), (byte) 0x00);
+        }
+        byte[] cachedIV = reinitIV.getValue();
+        byte[] cachedKey = reinitKey.getValue();
+        if (cachedIV != null && cachedKey != null) {
+            byte[] ivAndKey = new byte[cachedIV.length + cachedKey.length];
+            System.arraycopy(cachedIV, 0, ivAndKey, 0, cachedIV.length);
+            System.arraycopy(cachedKey, 0, ivAndKey, cachedIV.length, cachedKey.length);
+            reinitIVAndKey.setValue(ivAndKey);
+        } else {
+            reinitIVAndKey.setValue(null);
         }
 
         if (use_z_fast_command) {
-            if (parametersBuffer == null) {
-                parametersBuffer = FastJNIBuffer.create(PARAM_CAP);
-            }
             // Calculating pointers/offsets
-            // parameters = SymmetricCipher.parametersBuffer.get();
-            inputPointer = parametersBuffer.pointer();
             paramOffset = PARAM_CAP - iv.length - key.length;
             paramPointer = parametersBuffer.pointer() + paramOffset;
-            outputOffset = paramOffset / 2; // Max output = Max input = (Buffer Capacity - (Key Length + IV Length)) / 2
-            outputPointer = parametersBuffer.pointer() + outputOffset;
+
+            parametersBuffer.clear(PARAM_CAP - PARAM_TAIL_MAX, PARAM_TAIL_MAX);
 
             // Adding iv and key to params buffer
             parametersBuffer.put(paramOffset, iv, 0, iv.length);
@@ -231,26 +253,20 @@ public final class SymmetricCipher {
             mode = (isEncrypt) ? 0 : 128;
             blockSize = 16;
             switch (key.length) {
-                case 8:
-                    mode += 1;
-                    break;
                 case 16:
-                    if (blockSize == 8)
-                        mode += 2;
-                    else if (blockSize == 16)
-                        mode += 18;
+                    mode += 18;
                     break;
                 case 24:
-                    if (blockSize == 8)
-                        mode += 3;
-                    else if (blockSize == 16)
-                        mode += 19;
+                    mode += 19;
                     break;
                 case 32:
                     mode += 20;
                     break;
+                default:
+                    throw new IllegalArgumentException("key is the wrong size");
             }
         }
+        this.isInitialized = true;
     }
 
     // public synchronized void clean() throws NativeException {
@@ -376,7 +392,7 @@ public final class SymmetricCipher {
         }
 
         if (input == null || inputLen < 0 || inputOffset < 0
-                || (inputOffset + inputLen) > input.length) {
+                || inputLen > input.length - inputOffset) {
             throw new IllegalArgumentException("Input range is invalid");
         }
 
@@ -445,23 +461,55 @@ public final class SymmetricCipher {
     }
 
     public synchronized int z_update(byte[] input, int inputOffset, int inputLen, byte[] output,
-            int outputOffset) throws IllegalStateException, ShortBufferException, NativeException {
+            int outputOffset) throws IllegalStateException, ShortBufferException,
+            IllegalBlockSizeException, NativeException {
         int outLen = 0;
+
+        if (!isInitialized) {
+            throw new IllegalStateException("Cipher not initialized");
+        }
+        if (!use_z_fast_command || parametersBuffer == null || paramPointer == 0L) {
+            throw new IllegalStateException("Hardware acceleration is not available");
+        }
+        if (inputLen == 0) {
+            return 0;
+        }
+
+        z_checkRange(input, inputOffset, inputLen, output, outputOffset);
 
         if (needsReinit) {
             // Resetting iv and key to params buffer
-            if (reinitIVAndKey != null)
-                parametersBuffer.put(paramOffset, reinitIVAndKey, 0, reinitIVAndKey.length);
+            byte[] cachedIVAndKey = reinitIVAndKey.getValue();
+            if (cachedIVAndKey != null)
+                parametersBuffer.put(paramOffset, cachedIVAndKey, 0, cachedIVAndKey.length);
             else {
-                parametersBuffer.put(paramOffset, this.reinitIV, 0, reinitIV.length);
-                parametersBuffer.put(paramOffset + reinitIV.length, this.reinitKey, 0,
-                        reinitKey.length);
+                byte[] cachedIV = reinitIV.getValue();
+                byte[] cachedKey = reinitKey.getValue();
+                parametersBuffer.put(paramOffset, cachedIV, 0, cachedIV.length);
+                parametersBuffer.put(paramOffset + cachedIV.length, cachedKey, 0,
+                        cachedKey.length);
             }
             needsReinit = false;
         }
 
-        outLen = this.nativeInterface.z_kmc_native(input, inputOffset, output, outputOffset,
-                paramPointer, inputLen, mode);
+        byte[] copyOfInput = z_copyInputIfOverlapping(input, inputOffset, inputLen, output,
+                outputOffset);
+        if (copyOfInput != null) {
+            input = copyOfInput;
+            inputOffset = 0;
+        }
+
+        try {
+            outLen = this.nativeInterface.z_kmc_native(input, inputOffset, output, outputOffset,
+                    paramPointer, inputLen, mode);
+        } finally {
+            if (copyOfInput != null) {
+                Arrays.fill(copyOfInput, (byte) 0x00);
+            }
+        }
+        if (outLen < 0) {
+            throw new NativeException("z_kmc failed, return code " + outLen);
+        }
         return outLen;
     }
 
@@ -478,7 +526,7 @@ public final class SymmetricCipher {
 
         if (inputLen != 0) {
             if (input == null || inputLen < 0 || inputOffset < 0
-                    || (inputOffset + inputLen) > input.length) {
+                    || inputLen > input.length - inputOffset) {
                 throw new IllegalArgumentException("Input range is invalid");
             }
         }
@@ -569,16 +617,18 @@ public final class SymmetricCipher {
             if ((copyOfInput != null) && encrypting) {
                 Arrays.fill(copyOfInput, (byte) 0x00);
             }
+            Arrays.fill(tmpBuf, (byte) 0x00);
+
+            // All buffered data has been processed. Reset buffered count for future
+            // operations
+            //
+            this.bufferedCount = 0;
+
+            // Need to reset the object such that it can be re-used.
+            //
+            this.needsReinit = true;
         }
 
-        // All buffered data has been processed. Reset buffered count for future
-        // operations
-        //
-        this.bufferedCount = 0;
-
-        // Need to reset the object such that it can be re-used.
-        //
-        this.needsReinit = true;
         //OCKDebug.Msg (debPrefix, methodName, "outLen=" + outLen);
         return outLen;
     }
@@ -589,29 +639,88 @@ public final class SymmetricCipher {
 
         int outLen = 0;
 
+        if (!isInitialized) {
+            throw new IllegalStateException("Cipher not initialized");
+        }
+        if (!use_z_fast_command || parametersBuffer == null || paramPointer == 0L) {
+            throw new IllegalStateException("Hardware acceleration is not available");
+        }
+        if (inputLen == 0) {
+            this.needsReinit = true;
+            return 0;
+        }
+
+        z_checkRange(input, inputOffset, inputLen, output, outputOffset);
+
         if (needsReinit) {
             // Resetting iv and key to params buffer
-            if (reinitIVAndKey != null)
-                parametersBuffer.put(paramOffset, reinitIVAndKey, 0, reinitIVAndKey.length);
+            byte[] cachedIVAndKey = reinitIVAndKey.getValue();
+            if (cachedIVAndKey != null)
+                parametersBuffer.put(paramOffset, cachedIVAndKey, 0, cachedIVAndKey.length);
             else {
-                parametersBuffer.put(paramOffset, this.reinitIV, 0, reinitIV.length);
-                parametersBuffer.put(paramOffset + reinitIV.length, this.reinitKey, 0,
-                        reinitKey.length);
+                byte[] cachedIV = reinitIV.getValue();
+                byte[] cachedKey = reinitKey.getValue();
+                parametersBuffer.put(paramOffset, cachedIV, 0, cachedIV.length);
+                parametersBuffer.put(paramOffset + cachedIV.length, cachedKey, 0,
+                        cachedKey.length);
             }
             needsReinit = false;
         }
 
-        if (inputLen != 0 && (input == null || inputLen < 0 || inputOffset < 0
-                || (inputOffset + inputLen) > input.length))
-            throw new IllegalArgumentException("Input range is invalid");
+        byte[] copyOfInput = z_copyInputIfOverlapping(input, inputOffset, inputLen, output,
+                outputOffset);
+        if (copyOfInput != null) {
+            input = copyOfInput;
+            inputOffset = 0;
+        }
 
-        outLen = this.nativeInterface.z_kmc_native(input, inputOffset, output, outputOffset,
-                paramPointer, inputLen, mode);
+        try {
+            outLen = this.nativeInterface.z_kmc_native(input, inputOffset, output, outputOffset,
+                    paramPointer, inputLen, mode);
+        } finally {
+            if (copyOfInput != null) {
+                Arrays.fill(copyOfInput, (byte) 0x00);
+            }
+            this.needsReinit = true;
+        }
 
-        // Need to reset the object such that it can be re-used.
-        this.needsReinit = true;
+        if (outLen < 0) {
+            throw new NativeException("z_kmc failed, return code " + outLen);
+        }
         //OCKDebug.Msg (debPrefix, methodName, "outLen=" + outLen);
         return outLen;
+    }
+
+    private static byte[] z_copyInputIfOverlapping(byte[] input, int inputOffset, int inputLen,
+            byte[] output, int outputOffset) {
+        if ((input != output)
+                || (inputOffset == outputOffset)
+                || ((inputOffset < outputOffset) && ((outputOffset - inputOffset) >= inputLen))
+                || ((inputOffset > outputOffset) && ((inputOffset - outputOffset) >= inputLen))) {
+            return null;
+        }
+        byte[] copy = new byte[inputLen];
+        System.arraycopy(input, inputOffset, copy, 0, inputLen);
+        return copy;
+    }
+
+    private static void z_checkRange(byte[] input, int inputOffset, int inputLen,
+            byte[] output, int outputOffset) throws ShortBufferException,
+            IllegalBlockSizeException {
+        if (input == null || inputLen < 0 || inputOffset < 0
+                || inputLen > input.length - inputOffset) {
+            throw new IllegalArgumentException("Input range is invalid");
+        }
+        if (output == null || outputOffset < 0 || outputOffset > output.length) {
+            throw new IllegalArgumentException("Output range is invalid");
+        }
+        if (inputLen % 16 != 0) {
+            throw new IllegalBlockSizeException("Input length must be a multiple of the block size");
+        }
+        if (inputLen > output.length - outputOffset) {
+            throw new ShortBufferException(
+                    "Output buffer must be (at least) " + inputLen + " bytes long");
+        }
     }
 
     /* At some point we may enhance this function to do other validations */
@@ -694,16 +803,29 @@ public final class SymmetricCipher {
         }
     }
 
-    private Runnable cleanOCKResources(boolean use_z_fast_command, long ockCipherId, byte[] reinitKey, NativeInterface nativeInterface) {
+    private static Runnable cleanOCKResources(boolean use_z_fast_command, long ockCipherId,
+            PrimitiveWrapper.ByteArray reinitKey, PrimitiveWrapper.ByteArray reinitIV,
+            PrimitiveWrapper.ByteArray reinitIVAndKey, NativeInterface nativeInterface) {
         return () -> {
             try {
+                // Zero first, then null, so a stale all-zero array can never be reused as real data
+                if (reinitKey.getValue() != null) {
+                    Arrays.fill(reinitKey.getValue(), (byte) 0x00);
+                    reinitKey.setValue(null);
+                }
+                if (reinitIV.getValue() != null) {
+                    Arrays.fill(reinitIV.getValue(), (byte) 0x00);
+                    reinitIV.setValue(null);
+                }
+                if (reinitIVAndKey.getValue() != null) {
+                    Arrays.fill(reinitIVAndKey.getValue(), (byte) 0x00);
+                    reinitIVAndKey.setValue(null);
+                }
+                // Delete last so a failure here cannot skip the zeroing above
                 if (!use_z_fast_command) {
                     if (ockCipherId != 0) {
                         nativeInterface.CIPHER_delete(ockCipherId);
                     }
-                }
-                if (reinitKey != null) {
-                    Arrays.fill(reinitKey, (byte) 0x00);
                 }
             } catch (Exception e) {
                 if (OpenJCEPlusProvider.getDebug() != null) {
