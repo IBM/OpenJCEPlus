@@ -6,27 +6,45 @@
  * this code, including the "Classpath" Exception described therein.
  */
 
-package ibm.jceplus.junit.base;
+package ibm.jceplus.junit.tests;
 
-import java.lang.reflect.Modifier;
 import java.security.Provider;
 import java.security.Security;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.Vector;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class BaseTestImplementationClassesFinal extends BaseTestJunit5 {
+@Tag(Tags.OPENJCEPLUS_NAME)
+@Tag(Tags.OPENJCEPLUS_FIPS_NAME)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ParameterizedClass
+@MethodSource("ibm.jceplus.junit.tests.TestArguments#getEnabledProviders")
+public class TestImplementationClassesExist extends BaseTest {
+
+    @Parameter(0)
+    TestProvider provider;
+
+    @BeforeEach
+    public void setUp() throws Exception {
+        setAndInsertProvider(provider);
+    }
 
     @Test
-    public void testImplementationClassesFinal() throws Exception {
+    public void testImplementationClassesExist() throws Exception {
         Provider provider = Security.getProvider(getProviderName());
         Set<?> services = provider.getServices();
         Iterator<?> iterator = services.iterator();
         TreeSet<String> serviceClassNames = new TreeSet<String>();
-        Vector<String> nonFinalClassNames = new Vector<String>();
+        Vector<String> missingClassNames = new Vector<String>();
 
         // Walk through all of the provider services and generate a unique list
         // of implementation class names.
@@ -42,14 +60,12 @@ public class BaseTestImplementationClassesFinal extends BaseTestJunit5 {
             String className = (String) iterator.next();
 
             try {
-                Class<?> c = Class.forName(className);
-                if (!Modifier.isFinal(c.getModifiers())) {
-                    nonFinalClassNames.add(className);
-                }
+                Class.forName(className);
             } catch (Exception e) {
+                missingClassNames.add(className);
             }
         }
 
-        assertTrue((nonFinalClassNames.size() == 0), "Non-final implementation classes for " + nonFinalClassNames.toString());
+        assertTrue((missingClassNames.size() == 0), "Missing implementation classes for " + missingClassNames.toString());
     }
 }
